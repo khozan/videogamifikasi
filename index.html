@@ -195,17 +195,39 @@
             player = new YT.Player('player', {
                 height: '100%',
                 width: '100%',
-                videoId: 'FP1qWLlqu8o', // ID Video (الولدُ الكسول)
+                // MENGGANTI VIDEO SEMENTARA UNTUK TESTING
+                // Kita gunakan video Big Buck Bunny (aqz-KE-bpKQ) yang selalu mengizinkan embed tanpa masalah CORS.
+                videoId: 'aqz-KE-bpKQ',
                 playerVars: {
                     'playsinline': 1,
                     'controls': 1,
                     'rel': 0, // Jangan tampilkan video terkait di akhir
                     'modestbranding': 1
+                    // 'origin' dihapus dari sini karena eksekusi dari sandbox iframe/Canvas (berupa 'null')
+                    // seringkali menjadi pemicu Error Code 153 dari YouTube API.
                 },
                 events: {
-                    'onStateChange': onPlayerStateChange
+                    'onStateChange': onPlayerStateChange,
+                    'onError': onPlayerError // Menambahkan penanganan error
                 }
             });
+        }
+
+        // Fungsi baru untuk menangani error YouTube
+        function onPlayerError(event) {
+            let pesanError = "Terjadi kesalahan yang tidak diketahui.";
+            if (event.data === 2) {
+                pesanError = "Video ini berisi parameter ID yang tidak valid.";
+            } else if (event.data === 5) {
+                pesanError = "Kesalahan pada pemutar HTML5.";
+            } else if (event.data === 100) {
+                pesanError = "Video yang diminta tidak ditemukan. Mungkin sudah dihapus atau disembunyikan.";
+            } else if (event.data === 101 || event.data === 150 || event.data === 153) {
+                pesanError = "Pemilik video tidak mengizinkan video ini diputar di situs web lain (Embedded dilarang).";
+            }
+            
+            alert("Gagal memuat video: " + pesanError + "\n\nCobalah mengganti 'videoId' di dalam kode dengan video YouTube lain yang mengizinkan embedding.");
+            console.error("YouTube Error Code:", event.data);
         }
 
         function onPlayerStateChange(event) {
