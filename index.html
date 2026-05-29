@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Petualangan Jayyid: Kalahkan Kemalasan!</title>
+    <!-- Tailwind CSS untuk desain UI yang responsif dan modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome untuk ikon (koin, lencana, dll) -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Animasi kustom untuk elemen gamifikasi */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 min-h-screen font-sans text-gray-800">
+
+    <!-- Layar Mulai -->
+    <div id="start-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gray-900 bg-opacity-90 text-white">
+        <div class="text-center animate-pop-in max-w-lg px-6">
+            <i class="fas fa-gamepad text-6xl text-yellow-400 mb-4"></i>
+            <h1 class="text-4xl font-bold mb-4">Petualangan Jayyid</h1>
+            <p class="text-lg mb-8 text-gray-300">Tonton videonya, selesaikan tantangan, kumpulkan poin, dan dapatkan lencana penghargaan. Bantu Jayyid mengalahkan kemalasan!</p>
+            <button id="start-btn" class="px-8 py-4 bg-yellow-400 hover:bg-yellow-500 text-gray-900 text-xl font-bold rounded-full shadow-lg transform transition hover:scale-105">
+                <i class="fas fa-play mr-2"></i> Mulai Petualangan
+            </button>
+        </div>
+    </div>
+
+    <!-- Antarmuka Utama Gamifikasi -->
+    <div id="game-ui" class="hidden max-w-5xl mx-auto p-4 flex flex-col h-screen justify-center">
+        
+        <!-- Header (Indikator Progres, Poin, Penghargaan) -->
+        <div class="glass-panel rounded-2xl shadow-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-4 border-2 border-white/50">
+            
+            <!-- Indikator Progres -->
+            <div class="flex-1 min-w-[200px]">
+                <div class="flex justify-between text-sm font-bold text-indigo-800 mb-1">
+                    <span><i class="fas fa-tasks mr-1"></i> Progres Misi</span>
+                    <span id="progress-text">0 / 3 Kuis</span>
+                </div>
+                <div class="w-full bg-gray-300 rounded-full h-4 shadow-inner overflow-hidden">
+                    <div id="progress-bar" class="bg-gradient-to-r from-green-400 to-green-600 h-4 rounded-full w-0 transition-all duration-500"></div>
+                </div>
+            </div>
+
+            <!-- Poin -->
+            <div class="flex items-center bg-indigo-100 px-4 py-2 rounded-xl shadow-inner border border-indigo-200">
+                <i class="fas fa-coins text-yellow-500 text-2xl animate-bounce mr-2"></i>
+                <div class="text-2xl font-black text-indigo-900"><span id="score">0</span> <span class="text-sm font-bold text-indigo-700">Poin</span></div>
+            </div>
+
+            <!-- Lencana/Rewards -->
+            <div id="badges-container" class="flex gap-2">
+                <div class="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-400 opacity-50" title="Belum Terbuka">
+                    <i class="fas fa-shield-alt text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Wadah Video & Peringatan Tantangan -->
+        <div class="relative w-full aspect-video bg-black rounded-2xl shadow-2xl overflow-hidden ring-4 ring-indigo-300">
+            <!-- Tempat IFrame YouTube -->
+            <div id="player" class="w-full h-full"></div>
+
+            <!-- Pesan Tantangan Muncul di Layar -->
+            <div id="challenge-alert" class="absolute top-4 left-1/2 transform -translate-x-1/2 bg-red-500 text-white px-6 py-2 rounded-full font-bold shadow-lg flex items-center hidden animate-pulse z-10 border-2 border-white">
+                <i class="fas fa-exclamation-triangle mr-2"></i>
+                <span id="challenge-text">Bersiaplah! Pertanyaan akan segera muncul!</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Kuis (Interaktif) -->
+    <div id="quiz-modal" class="fixed inset-0 z-40 bg-gray-900 bg-opacity-80 hidden flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-2xl rounded-3xl p-8 shadow-2xl transform transition-all border-4 border-indigo-400">
+            <div class="text-center mb-6">
+                <div class="inline-block bg-indigo-500 text-white px-4 py-1 rounded-full text-sm font-bold mb-2">Tantangan Kuis!</div>
+                <h2 id="quiz-question" class="text-2xl md:text-3xl font-extrabold text-gray-800 leading-tight">Pertanyaan?</h2>
+            </div>
+            
+            <div id="quiz-options" class="grid gap-4 mt-6">
+                <!-- Tombol Opsi Jawaban akan dimasukkan oleh JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Umpan Balik Langsung -->
+    <div id="feedback-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden pointer-events-none">
+        <div id="feedback-content" class="bg-white px-8 py-6 rounded-3xl shadow-2xl text-center transform scale-90 border-4">
+            <i id="feedback-icon" class="fas fa-check-circle text-6xl mb-4"></i>
+            <h3 id="feedback-title" class="text-3xl font-bold mb-2"></h3>
+            <p id="feedback-desc" class="text-lg text-gray-600 font-medium"></p>
+            <div id="feedback-points" class="mt-4 text-2xl font-black text-yellow-500 hidden">+50 Poin!</div>
+        </div>
+    </div>
+
+    <!-- Modal Penghargaan (Reward) -->
+    <div id="reward-modal" class="fixed inset-0 z-50 bg-black bg-opacity-90 hidden flex items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-yellow-300 to-yellow-500 p-1 rounded-3xl animate-pop-in">
+            <div class="bg-white rounded-3xl p-8 text-center max-w-sm w-full">
+                <h2 class="text-2xl font-black text-gray-800 mb-2">Lencana Terbuka!</h2>
+                <div class="my-6">
+                    <i id="reward-icon" class="fas fa-medal text-7xl text-yellow-500 drop-shadow-lg"></i>
+                </div>
+                <h3 id="reward-name" class="text-xl font-bold text-indigo-700 mb-2">Nama Lencana</h3>
+                <p id="reward-desc" class="text-gray-600 mb-6">Penjelasan penghargaan.</p>
+                <button onclick="closeReward()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl shadow-lg transition">
+                    Lanjutkan Menonton
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA GAMIFIKASI ---
+        let poin = 0;
+        let kuisSelesai = 0;
+        const totalKuis = 3;
+
+        // Daftar Kuis dan Waktu Munculnya (dalam detik)
+        // Catatan: Waktu 15 detik ditambahkan untuk demo agar Anda tidak perlu menunggu 3 menit untuk kuis pertama.
+        const daftarKuis = [
+            {
+                waktu: 15, // Detik ke-15 (untuk demo cepat)
+                pertanyaan: "Bagaimana sikap Jayyid saat pertama kali kita mengenalnya di cerita ini?",
+                opsi: [
+                    { teks: "Sangat rajin membantu orang tuanya", benar: false },
+                    { teks: "Malas dan hanya ingin bermain atau menonton TV", benar: true },
+                    { teks: "Suka berkebun di halaman", benar: false }
+                ],
+                pesanBenar: "Tepat sekali! Jayyid sangat dimanjakan dan malas.",
+                pesanSalah: "Ups, kurang tepat. Perhatikan kebiasaan Jayyid di awal cerita.",
+                sudahTampil: false,
+                peringatanDiberikan: false
+            },
+            {
+                waktu: 188, // 3:08 - Sesuai video
+                pertanyaan: "Apa yang dilakukan Jayyid terhadap makanan temannya kemarin karena ia tidak suka makanannya sendiri?",
+                opsi: [
+                    { teks: "Dia membuangnya ke tempat sampah", benar: false },
+                    { teks: "Dia menukarnya secara diam-diam", benar: false },
+                    { teks: "Dia mencuri makanan temannya", benar: true }
+                ],
+                pesanBenar: "Benar! Perilaku Jayyid sangat egois.",
+                pesanSalah: "Salah. Jayyid sampai hati mencuri makanan temannya.",
+                sudahTampil: false,
+                peringatanDiberikan: false
+            },
+            {
+                waktu: 258, // 4:18 - Sesuai video
+                pertanyaan: "Saat dinasihati untuk bekerja, siapa yang disalahkan Jayyid atas sifat manjanya?",
+                opsi: [
+                    { teks: "Ayahnya, karena selalu memberikan apa saja saat ia kecil", benar: true },
+                    { teks: "Teman-temannya di sekolah", benar: false },
+                    { teks: "Nasib dan keadaannya", benar: false }
+                ],
+                pesanBenar: "Hebat! Jayyid menyalahkan ayahnya alih-alih introspeksi diri.",
+                pesanSalah: "Kurang tepat. Jayyid justru menyalahkan orang yang membesarkannya.",
+                sudahTampil: false,
+                peringatanDiberikan: false
+            }
+        ];
+
+        // Daftar Penghargaan (Rewards)
+        const penghargaan = [
+            { batasPoin: 50, ikon: 'fa-star', warna: 'text-yellow-500', nama: 'Pemula Fokus', deskripsi: 'Kamu berhasil menjawab kuis pertamamu!', didapat: false },
+            { batasPoin: 100, ikon: 'fa-shield-alt', warna: 'text-blue-500', nama: 'Pelindung Kebenaran', deskripsi: 'Kamu memahami kesalahan Jayyid!', didapat: false },
+            { batasPoin: 150, ikon: 'fa-crown', warna: 'text-purple-500', nama: 'Raja/Ratu Kebijaksanaan', deskripsi: 'Skor sempurna! Kamu sangat memperhatikan detail cerita.', didapat: false }
+        ];
+
+        // --- PENGATURAN YOUTUBE IFRAME API ---
+        let player;
+        let timerPengecekan;
+        let kuisAktif = null;
+
+        // Memuat API YouTube
+        var tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        var firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        // Fungsi ini dipanggil otomatis oleh API YouTube saat siap
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('player', {
+                height: '100%',
+                width: '100%',
+                videoId: 'FP1qWLlqu8o', // ID Video (الولدُ الكسول)
+                playerVars: {
+                    'playsinline': 1,
+                    'controls': 1,
+                    'rel': 0, // Jangan tampilkan video terkait di akhir
+                    'modestbranding': 1
+                },
+                events: {
+                    'onStateChange': onPlayerStateChange
+                }
+            });
+        }
+
+        function onPlayerStateChange(event) {
+            // Jika video sedang diputar (State 1), mulai cek waktu untuk kuis
+            if (event.data == YT.PlayerState.PLAYING) {
+                if (!timerPengecekan) {
+                    timerPengecekan = setInterval(cekWaktuVideo, 500);
+                }
+            } else {
+                clearInterval(timerPengecekan);
+                timerPengecekan = null;
+            }
+        }
+
+        // --- LOGIKA GAMIFIKASI ---
+        
+        // Memulai Game
+        document.getElementById('start-btn').addEventListener('click', () => {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-ui').classList.remove('hidden');
+            if (player && player.playVideo) {
+                player.playVideo(); // Mulai video secara otomatis
+            }
+        });
+
+        // Memeriksa waktu video untuk memunculkan tantangan/kuis
+        function cekWaktuVideo() {
+            if (!player || !player.getCurrentTime) return;
+            
+            let currentTime = player.getCurrentTime();
+
+            for (let i = 0; i < daftarKuis.length; i++) {
+                let kuis = daftarKuis[i];
+                
+                // 1. Tampilkan Tantangan/Peringatan (5 detik sebelum kuis)
+                if (!kuis.peringatanDiberikan && currentTime >= kuis.waktu - 5 && currentTime < kuis.waktu) {
+                    tampilkanPeringatanTantangan();
+                    kuis.peringatanDiberikan = true;
+                }
+
+                // 2. Munculkan Kuis pada waktunya
+                if (!kuis.sudahTampil && currentTime >= kuis.waktu) {
+                    munculkanKuis(kuis);
+                    break; // Hanya tampilkan satu kuis dalam satu waktu
+                }
+            }
+        }
+
+        function tampilkanPeringatanTantangan() {
+            const alertBox = document.getElementById('challenge-alert');
+            alertBox.classList.remove('hidden');
+            // Sembunyikan setelah 4 detik
+            setTimeout(() => {
+                alertBox.classList.add('hidden');
+            }, 4000);
+        }
+
+        function munculkanKuis(kuis) {
+            kuis.sudahTampil = true;
+            kuisAktif = kuis;
+            
+            // Jeda Video
+            player.pauseVideo();
+
+            // Set UI Kuis
+            document.getElementById('quiz-question').innerText = kuis.pertanyaan;
+            
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = ''; // Bersihkan opsi sebelumnya
+            
+            // Acak urutan opsi (opsional, tapi bagus untuk gamifikasi)
+            let opsiAcak = [...kuis.opsi].sort(() => Math.random() - 0.5);
+
+            opsiAcak.forEach((opsi, index) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-4 rounded-xl border-2 border-indigo-200 bg-white hover:bg-indigo-50 hover:border-indigo-500 font-semibold text-lg text-gray-700 transition shadow-sm focus:outline-none focus:ring-4 focus:ring-indigo-200";
+                
+                // Tambahkan huruf A, B, C
+                const abjad = ['A', 'B', 'C', 'D'][index];
+                btn.innerHTML = `<span class="inline-block w-8 h-8 bg-indigo-100 text-indigo-800 rounded-lg text-center leading-8 mr-3 font-bold">${abjad}</span> ${opsi.teks}`;
+                
+                btn.onclick = () => cekJawaban(opsi.benar, kuis, btn);
+                optionsContainer.appendChild(btn);
+            });
+
+            // Tampilkan Modal
+            document.getElementById('quiz-modal').classList.remove('hidden');
+            document.getElementById('quiz-modal').children[0].classList.add('animate-pop-in');
+        }
+
+        function cekJawaban(isBenar, kuis, elemenTombol) {
+            // Kunci semua tombol agar tidak bisa diklik dua kali
+            const semuaTombol = document.getElementById('quiz-options').querySelectorAll('button');
+            semuaTombol.forEach(b => b.disabled = true);
+
+            // Update UI Tombol
+            if (isBenar) {
+                elemenTombol.classList.replace('border-indigo-200', 'border-green-500');
+                elemenTombol.classList.replace('bg-white', 'bg-green-50');
+                tambahPoin(50); // Tambah poin
+            } else {
+                elemenTombol.classList.replace('border-indigo-200', 'border-red-500');
+                elemenTombol.classList.replace('bg-white', 'bg-red-50');
+            }
+
+            // Sembunyikan Kuis Modal
+            setTimeout(() => {
+                document.getElementById('quiz-modal').classList.add('hidden');
+                
+                // Tampilkan Umpan Balik Langsung (Immediate Feedback)
+                tampilkanUmpanBalik(isBenar, isBenar ? kuis.pesanBenar : kuis.pesanSalah);
+                
+                // Update Progress Indicator
+                kuisSelesai++;
+                updateProgres();
+
+            }, 500);
+        }
+
+        function tampilkanUmpanBalik(isBenar, pesan) {
+            const modal = document.getElementById('feedback-modal');
+            const content = document.getElementById('feedback-content');
+            const icon = document.getElementById('feedback-icon');
+            const title = document.getElementById('feedback-title');
+            const desc = document.getElementById('feedback-desc');
+            const pts = document.getElementById('feedback-points');
+
+            modal.classList.remove('hidden');
+            
+            // Konfigurasi visual berdasarkan benar/salah
+            if (isBenar) {
+                content.className = "bg-white px-8 py-6 rounded-3xl shadow-2xl text-center transform scale-90 border-4 border-green-500 animate-pop-in";
+                icon.className = "fas fa-check-circle text-6xl mb-4 text-green-500";
+                title.innerText = "Luar Biasa!";
+                title.className = "text-3xl font-bold mb-2 text-green-600";
+                pts.classList.remove('hidden');
+            } else {
+                content.className = "bg-white px-8 py-6 rounded-3xl shadow-2xl text-center transform scale-90 border-4 border-red-500 animate-pop-in";
+                icon.className = "fas fa-times-circle text-6xl mb-4 text-red-500";
+                title.innerText = "Kurang Tepat";
+                title.className = "text-3xl font-bold mb-2 text-red-600";
+                pts.classList.add('hidden');
+            }
+
+            desc.innerText = pesan;
+
+            // Hilangkan umpan balik setelah 3 detik dan lanjutkan video
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                
+                // Cek apakah ada reward yang terbuka
+                cekPenghargaan();
+
+                // Lanjutkan video jika tidak ada reward modal yang aktif
+                if (document.getElementById('reward-modal').classList.contains('hidden')) {
+                    player.playVideo();
+                }
+            }, 3000);
+        }
+
+        function tambahPoin(jumlah) {
+            poin += jumlah;
+            
+            // Animasi konter poin
+            const skorEl = document.getElementById('score');
+            skorEl.innerText = poin;
+            skorEl.parentElement.classList.add('scale-125', 'text-green-600');
+            setTimeout(() => {
+                skorEl.parentElement.classList.remove('scale-125', 'text-green-600');
+            }, 300);
+        }
+
+        function updateProgres() {
+            document.getElementById('progress-text').innerText = `${kuisSelesai} / ${totalKuis} Kuis`;
+            const persentase = (kuisSelesai / totalKuis) * 100;
+            document.getElementById('progress-bar').style.width = `${persentase}%`;
+        }
+
+        function cekPenghargaan() {
+            const wadahLencana = document.getElementById('badges-container');
+            
+            penghargaan.forEach(reward => {
+                if (poin >= reward.batasPoin && !reward.didapat) {
+                    reward.didapat = true;
+                    
+                    // 1. Tampilkan Pop-up Reward
+                    tampilkanPopUpReward(reward);
+                    
+                    // 2. Tambahkan Lencana ke UI Header
+                    if (wadahLencana.children.length === 1 && wadahLencana.children[0].title === "Belum Terbuka") {
+                        wadahLencana.innerHTML = ''; // Hapus placeholder abu-abu
+                    }
+                    
+                    const lencana = document.createElement('div');
+                    lencana.className = `w-10 h-10 rounded-full bg-white border-2 border-yellow-400 flex items-center justify-center ${reward.warna} shadow-md animate-pop-in`;
+                    lencana.title = reward.nama;
+                    lencana.innerHTML = `<i class="fas ${reward.ikon} text-xl"></i>`;
+                    wadahLencana.appendChild(lencana);
+                }
+            });
+        }
+
+        function tampilkanPopUpReward(reward) {
+            document.getElementById('reward-icon').className = `fas ${reward.ikon} text-7xl ${reward.warna} drop-shadow-lg`;
+            document.getElementById('reward-name').innerText = reward.nama;
+            document.getElementById('reward-desc').innerText = reward.deskripsi;
+            
+            document.getElementById('reward-modal').classList.remove('hidden');
+        }
+
+        // Dipanggil dari tombol HTML di dalam Reward Modal
+        function closeReward() {
+            document.getElementById('reward-modal').classList.add('hidden');
+            player.playVideo(); // Lanjutkan video
+        }
+
+    </script>
+</body>
+</html>
